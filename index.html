@@ -21,7 +21,7 @@
     }
 
     .shelf-col {
-      flex: 1 0 clamp(290px, 17vw, 560px);
+      flex: 1 0 clamp(300px, 18vw, 560px);
     }
     @media (max-width: 639px) {
       .shelf-col {
@@ -72,9 +72,9 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
           </svg>
         </div>
-        <div class="flex items-center gap-2.5 min-w-0">
-          <h1 class="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-2xl">簡單的空氣污染檢測任務</h1>
-          <span id="post-count" class="shrink-0 rounded-full bg-slate-100 px-3 py-0.5 text-sm font-semibold text-slate-600">0 則</span>
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+          <h1 class="text-lg font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl">簡單的空氣污染檢測任務</h1>
+          <span id="post-count" class="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-3 py-0.5 text-sm font-semibold text-slate-600">0 則</span>
         </div>
       </div>
 
@@ -526,7 +526,7 @@
         btn.type = 'button';
         btn.role = 'tab';
         btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        btn.className = `inline-flex items-center gap-2 rounded-xl px-4 py-1.5 text-base font-bold transition ${
+        btn.className = `inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl px-4 py-1.5 text-base font-bold transition ${
           isActive
             ? 'bg-teal-600 text-white shadow-sm'
             : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
@@ -556,7 +556,7 @@
         const isActive = currentGroup === value;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+        btn.className = `inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
           isActive
             ? 'bg-slate-900 text-white shadow-xs'
             : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
@@ -627,10 +627,10 @@
       `;
 
       if (post.title) {
-        html += `<h3 class="mb-2 text-lg font-bold leading-snug text-slate-900">${escapeHtml(post.title)}</h3>`;
+        html += `<h3 class="mb-2 break-words text-lg font-bold leading-snug text-slate-900">${escapeHtml(post.title)}</h3>`;
       }
       if (post.content) {
-        html += `<p class="whitespace-pre-wrap text-base leading-relaxed text-slate-700">${escapeHtml(post.content)}</p>`;
+        html += `<p class="whitespace-pre-wrap break-words text-base leading-relaxed text-slate-700">${escapeHtml(post.content)}</p>`;
       }
       if (post.timestamp) {
         html += `
@@ -683,18 +683,13 @@
         const header = document.createElement('div');
         header.className = 'mb-3 flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 pb-3';
         header.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-base font-bold text-teal-700">
-              ${escapeHtml(grp.replace(/[^\d]/g, ''))}
-            </span>
-            <div class="min-w-0">
-              <h2 class="truncate text-base font-bold text-slate-900 sm:text-lg">${escapeHtml(currentClass)} · ${escapeHtml(grp)}</h2>
-              <p class="text-sm text-slate-500">${grpPosts.length} 則紀錄</p>
-            </div>
+          <div class="min-w-0">
+            <h2 class="text-lg font-bold leading-snug text-slate-900">${escapeHtml(currentClass)} · ${escapeHtml(grp)}</h2>
+            <p class="text-sm text-slate-500">${grpPosts.length} 則紀錄</p>
           </div>
           <button
             type="button"
-            class="js-group-add-btn inline-flex shrink-0 items-center gap-1 rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-sm font-semibold text-teal-700 transition hover:bg-teal-100"
+            class="js-group-add-btn inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-sm font-semibold text-teal-700 transition hover:bg-teal-100"
           >
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
