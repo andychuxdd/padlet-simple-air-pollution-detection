@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>簡單的空氣污染檢測任務</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #f4f6f9;
+      background-image: radial-gradient(#d1d5db 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .card-enter {
+      animation: fadeInUp 0.28s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 antialiased">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-600 text-white shadow-sm">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+          </svg>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">簡單的空氣污染檢測任務</h1>
+          <span id="post-count" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">0 則</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button
+          id="refresh-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95"
+          title="重新整理看板"
+        >
+          <svg id="refresh-icon" class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span class="hidden sm:inline">重新整理</span>
+        </button>
+
+        <button
+          id="open-modal-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 active:scale-95"
+        >
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>新增貼文</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 班別分頁列 (5A / 5B / 5C / 5D) -->
+    <div class="border-t border-slate-100 bg-slate-50/70">
+      <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 overflow-x-auto px-4 py-2.5 sm:px-6 lg:px-8">
+        <div id="class-tabs" class="flex items-center gap-2" role="tablist" aria-label="班別分頁"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <!-- 尚未設定 GAS URL 的提示橫幅 -->
+    <div id="config-warning" class="mb-6 hidden rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 shadow-sm">
+      <div class="flex items-start gap-3">
+        <svg class="mt-0.5 h-5 w-5 shrink-0 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div>
+          <p class="font-semibold">尚未設定 Google Apps Script 網址</p>
+          <p class="mt-1 text-amber-700">請編輯 <code class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">index.html</code> 中的 <code class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">GAS_API_URL</code>，填入你部署後的 Web App URL。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 錯誤訊息提示 -->
+    <div id="error-banner" class="mb-6 hidden rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 shadow-sm"></div>
+
+    <!-- 組別篩選列 -->
+    <section class="mb-6 rounded-2xl border border-slate-200/80 bg-white/85 p-3.5 shadow-sm backdrop-blur-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="group-pills" class="flex flex-wrap items-center gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Loading 骨架屏 -->
+    <div id="loading-skeleton" class="columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
+      <div class="mb-5 break-inside-avoid rounded-2xl bg-white p-4 shadow-sm">
+        <div class="mb-3 h-40 w-full animate-pulse rounded-xl bg-slate-200"></div>
+        <div class="mb-2 h-5 w-2/3 animate-pulse rounded bg-slate-200"></div>
+        <div class="h-4 w-full animate-pulse rounded bg-slate-100"></div>
+      </div>
+      <div class="mb-5 break-inside-avoid rounded-2xl bg-white p-4 shadow-sm">
+        <div class="mb-2 h-5 w-1/2 animate-pulse rounded bg-slate-200"></div>
+        <div class="mb-1.5 h-4 w-full animate-pulse rounded bg-slate-100"></div>
+        <div class="h-4 w-5/6 animate-pulse rounded bg-slate-100"></div>
+      </div>
+      <div class="mb-5 break-inside-avoid rounded-2xl bg-white p-4 shadow-sm">
+        <div class="mb-3 h-52 w-full animate-pulse rounded-xl bg-slate-200"></div>
+        <div class="mb-2 h-5 w-3/4 animate-pulse rounded bg-slate-200"></div>
+        <div class="h-4 w-2/3 animate-pulse rounded bg-slate-100"></div>
+      </div>
+      <div class="mb-5 break-inside-avoid rounded-2xl bg-white p-4 shadow-sm">
+        <div class="mb-2 h-5 w-2/3 animate-pulse rounded bg-slate-200"></div>
+        <div class="h-4 w-full animate-pulse rounded bg-slate-100"></div>
+      </div>
+    </div>
+
+    <!-- 分組瀑布流容器 -->
+    <div id="groups-container" class="space-y-6"></div>
+  </main>
+
+  <!-- 手機版懸浮新增按鈕 -->
+  <button
+    id="fab-add-btn"
+    type="button"
+    class="fixed bottom-6 right-6 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 text-white shadow-lg transition hover:bg-teal-700 active:scale-95 sm:hidden"
+    aria-label="新增貼文"
+  >
+    <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+    </svg>
+  </button>
+
+  <!-- 新增貼文彈窗 (Modal) -->
+  <div id="post-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl transition-all">
+      <!-- Loading 轉圈遮罩（上傳中顯示） -->
+      <div id="upload-overlay" class="absolute inset-0 z-20 hidden flex-col items-center justify-center bg-white/90 backdrop-blur-sm">
+        <div class="h-11 w-11 animate-spin rounded-full border-4 border-teal-200 border-t-teal-600"></div>
+        <p class="mt-3 text-sm font-semibold text-slate-700">正在壓縮並上傳至雲端，請稍候...</p>
+        <p class="mt-1 text-xs text-slate-400">圖片上傳與寫入試算表約需數秒</p>
+      </div>
+
+      <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <h2 class="text-lg font-bold text-slate-900">新增貼文</h2>
+        <button id="close-modal-btn" type="button" class="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="post-form" class="max-h-[82vh] space-y-4 overflow-y-auto p-6">
+        <!-- 班別與組別 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="post-class" class="mb-1.5 block text-sm font-medium text-slate-700">班別</label>
+            <select
+              id="post-class"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+            ></select>
+          </div>
+          <div>
+            <label for="post-group" class="mb-1.5 block text-sm font-medium text-slate-700">組別</label>
+            <select
+              id="post-group"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+            ></select>
+          </div>
+        </div>
+
+        <!-- 標題 -->
+        <div>
+          <label for="post-title" class="mb-1.5 block text-sm font-medium text-slate-700">標題</label>
+          <input
+            id="post-title"
+            type="text"
+            maxlength="100"
+            placeholder="例如：操場 PM2.5 檢測紀錄..."
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+          />
+        </div>
+
+        <!-- 內文 -->
+        <div>
+          <label for="post-content" class="mb-1.5 block text-sm font-medium text-slate-700">內文</label>
+          <textarea
+            id="post-content"
+            rows="4"
+            maxlength="2000"
+            placeholder="寫下檢測地點、數據或觀察結果..."
+            class="w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+          ></textarea>
+        </div>
+
+        <!-- 卡片顏色選擇 -->
+        <div>
+          <span class="mb-2 block text-sm font-medium text-slate-700">卡片顏色</span>
+          <div id="color-picker" class="flex flex-wrap gap-2.5"></div>
+        </div>
+
+        <!-- 圖片上傳區 -->
+        <div>
+          <label class="mb-1.5 block text-sm font-medium text-slate-700">附加相片（選填，將自動壓縮至 1200px 以內）</label>
+
+          <div
+            id="dropzone"
+            class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-4 py-5 text-center"
+          >
+            <svg class="mb-2 h-8 w-8 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+              <label
+                for="post-camera"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-700 active:scale-95"
+              >
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>相機拍照</span>
+                <input id="post-camera" type="file" accept="image/*" capture="environment" class="sr-only" />
+              </label>
+
+              <label
+                for="post-image"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-95"
+              >
+                <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span>從相簿選擇</span>
+                <input id="post-image" type="file" accept="image/*" class="sr-only" />
+              </label>
+            </div>
+            <span class="mt-2 text-xs text-slate-400">iPad 可直接點「相機拍照」或從相簿選取（支援 JPG、PNG、HEIC）</span>
+          </div>
+
+          <!-- 壓縮後預覽區 -->
+          <div id="image-preview-box" class="relative mt-3 hidden overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+            <img id="image-preview" src="" alt="預覽圖" class="max-h-56 w-full object-contain" />
+            <div class="flex items-center justify-between border-t border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">
+              <span id="image-meta">已壓縮</span>
+              <button id="remove-image-btn" type="button" class="font-medium text-red-500 hover:text-red-700">移除相片</button>
+            </div>
+          </div>
+        </div>
+
+        <p id="form-error" class="hidden text-xs font-medium text-red-600"></p>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            id="cancel-modal-btn"
+            type="button"
+            class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            取消
+          </button>
+          <button
+            id="submit-post-btn"
+            type="submit"
+            class="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            發布貼文
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 刪除貼文確認彈窗 (管理員驗證) -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div id="delete-overlay" class="absolute inset-0 z-20 hidden flex-col items-center justify-center bg-white/90 backdrop-blur-sm">
+        <div class="h-10 w-10 animate-spin rounded-full border-4 border-red-200 border-t-red-600"></div>
+        <p class="mt-3 text-sm font-semibold text-slate-700">正在驗證並刪除貼文...</p>
+      </div>
+
+      <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div class="flex items-center gap-2 text-red-600">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <h2 class="text-lg font-bold text-slate-900">刪除貼文</h2>
+        </div>
+        <button id="close-delete-btn" type="button" class="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="delete-form" class="space-y-4 p-6">
+        <p class="text-sm text-slate-600">
+          確定要刪除「<span id="delete-target-label" class="font-semibold text-slate-900"></span>」嗎？此操作無法復原。
+        </p>
+
+        <div>
+          <label for="admin-password-input" class="mb-1.5 block text-sm font-medium text-slate-700">管理員密碼</label>
+          <input
+            id="admin-password-input"
+            type="password"
+            autocomplete="off"
+            placeholder="請輸入管理員密碼..."
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
+          />
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-500 select-none">
+          <input id="remember-admin-checkbox" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+          <span>本次瀏覽記住管理員密碼</span>
+        </label>
+
+        <p id="delete-error" class="hidden text-xs font-medium text-red-600"></p>
+
+        <div class="flex items-center justify-end gap-2.5 pt-1">
+          <button
+            id="cancel-delete-btn"
+            type="button"
+            class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            class="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700"
+          >
+            確認刪除
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 圖片放大預覽 Lightbox -->
+  <div id="lightbox" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <button id="close-lightbox-btn" type="button" class="absolute right-5 top-5 rounded-full bg-white/15 p-2 text-white transition hover:bg-white/25">
+      <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+    <img id="lightbox-img" src="" alt="放大預覽" class="max-h-[90vh] max-w-[92vw] rounded-xl object-contain shadow-2xl" />
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-medium text-white opacity-0 shadow-lg transition-all duration-300"></div>
+
+  <script>
+    // =========================================================================
+    // 請將下方網址替換為你部署 Google Apps Script 後取得的 Web App URL
+    // =========================================================================
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyStYCea9LbWP51whMhkY6pby9rW6SaWi298moo5SGhOAB2zMttmGYly0-20glmgru3kg/exec';
+
+    // 班別與對應組數設定
+    const CLASS_CONFIG = {
+      '5A': 6,
+      '5B': 6,
+      '5C': 6,
+      '5D': 8,
+    };
+    const CLASS_LIST = Object.keys(CLASS_CONFIG);
+
+    const CARD_COLORS = [
+      { name: '純白', hex: '#ffffff', border: 'border-slate-200/90' },
+      { name: '暖黃', hex: '#fef3c7', border: 'border-amber-200' },
+      { name: '薄荷綠', hex: '#d1fae5', border: 'border-emerald-200' },
+      { name: '晴空藍', hex: '#dbeafe', border: 'border-blue-200' },
+      { name: '薰衣草', hex: '#ede9fe', border: 'border-violet-200' },
+      { name: '櫻花粉', hex: '#fce7f3', border: 'border-pink-200' },
+      { name: '蜜桃橘', hex: '#ffedd5', border: 'border-orange-200' },
+    ];
+
+    let allPosts = [];
+    let currentClass = '5A';
+    let currentGroup = 'ALL'; // 'ALL' 或 '第1組' ~ '第8組'
+    let selectedColor = CARD_COLORS[0].hex;
+    let compressedImageBase64 = '';
+    let selectedFileName = '';
+    let pendingDeletePost = null;
+    let cachedAdminPassword = '';
+
+    // DOM 元素
+    const classTabsEl = document.getElementById('class-tabs');
+    const groupPillsEl = document.getElementById('group-pills');
+    const groupsContainer = document.getElementById('groups-container');
+    const loadingSkeleton = document.getElementById('loading-skeleton');
+    const postCountEl = document.getElementById('post-count');
+    const configWarning = document.getElementById('config-warning');
+    const errorBanner = document.getElementById('error-banner');
+    const refreshBtn = document.getElementById('refresh-btn');
+    const refreshIcon = document.getElementById('refresh-icon');
+
+    const postModal = document.getElementById('post-modal');
+    const openModalBtn = document.getElementById('open-modal-btn');
+    const fabAddBtn = document.getElementById('fab-add-btn');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+    const cancelModalBtn = document.getElementById('cancel-modal-btn');
+    const postForm = document.getElementById('post-form');
+    const postClassSelect = document.getElementById('post-class');
+    const postGroupSelect = document.getElementById('post-group');
+    const postTitleInput = document.getElementById('post-title');
+    const postContentInput = document.getElementById('post-content');
+    const colorPickerEl = document.getElementById('color-picker');
+    const postCameraInput = document.getElementById('post-camera');
+    const postImageInput = document.getElementById('post-image');
+    const dropzone = document.getElementById('dropzone');
+    const imagePreviewBox = document.getElementById('image-preview-box');
+    const imagePreview = document.getElementById('image-preview');
+    const imageMeta = document.getElementById('image-meta');
+    const removeImageBtn = document.getElementById('remove-image-btn');
+    const uploadOverlay = document.getElementById('upload-overlay');
+    const formError = document.getElementById('form-error');
+
+    const deleteModal = document.getElementById('delete-modal');
+    const deleteOverlay = document.getElementById('delete-overlay');
+    const closeDeleteBtn = document.getElementById('close-delete-btn');
+    const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+    const deleteForm = document.getElementById('delete-form');
+    const deleteTargetLabel = document.getElementById('delete-target-label');
+    const adminPasswordInput = document.getElementById('admin-password-input');
+    const rememberAdminCheckbox = document.getElementById('remember-admin-checkbox');
+    const deleteError = document.getElementById('delete-error');
+
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    const closeLightboxBtn = document.getElementById('close-lightbox-btn');
+    const toastEl = document.getElementById('toast');
+
+    function isConfigured() {
+      return GAS_API_URL && !GAS_API_URL.includes('請填入');
+    }
+
+    function getGroupsForClass(className) {
+      const count = CLASS_CONFIG[className] || 6;
+      return Array.from({ length: count }, (_, i) => `第${i + 1}組`);
+    }
+
+    function normalizeGroupName(rawGroup, className) {
+      const text = String(rawGroup || '').trim();
+      const validGroups = getGroupsForClass(className);
+      if (validGroups.includes(text)) return text;
+      const numMatch = text.match(/\d+/);
+      if (numMatch) {
+        const candidate = `第${numMatch[0]}組`;
+        if (validGroups.includes(candidate)) return candidate;
+      }
+      return validGroups[0];
+    }
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.remove('opacity-0', 'translate-y-4');
+      toastEl.classList.add('opacity-100', 'translate-y-0');
+      setTimeout(() => {
+        toastEl.classList.remove('opacity-100', 'translate-y-0');
+        toastEl.classList.add('opacity-0', 'translate-y-4');
+      }, 2600);
+    }
+
+    function formatDateTime(isoString) {
+      if (!isoString) return '';
+      const d = new Date(isoString);
+      if (isNaN(d.getTime())) return isoString;
+      return d.toLocaleString('zh-TW', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // 渲染班別分頁列 (5A / 5B / 5C / 5D)
+    function renderClassTabs() {
+      classTabsEl.innerHTML = '';
+      CLASS_LIST.forEach((cls) => {
+        const count = allPosts.filter((p) => p.className === cls).length;
+        const isActive = cls === currentClass;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.role = 'tab';
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.className = `inline-flex items-center gap-2 rounded-xl px-4 py-1.5 text-sm font-semibold transition ${
+          isActive
+            ? 'bg-teal-600 text-white shadow-sm'
+            : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+        }`;
+        btn.innerHTML = `
+          <span>${cls}</span>
+          <span class="rounded-full px-2 py-0.5 text-xs ${
+            isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+          }">${count}</span>
+        `;
+        btn.addEventListener('click', () => {
+          currentClass = cls;
+          currentGroup = 'ALL';
+          renderBoard();
+        });
+        classTabsEl.appendChild(btn);
+      });
+    }
+
+    // 渲染當前班別下的組別篩選鈕
+    function renderGroupPills() {
+      groupPillsEl.innerHTML = '';
+      const classPosts = allPosts.filter((p) => p.className === currentClass);
+      const groups = getGroupsForClass(currentClass);
+
+      const createPill = (label, value, count) => {
+        const isActive = currentGroup === value;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+          isActive
+            ? 'bg-slate-900 text-white shadow-xs'
+            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+        }`;
+        btn.innerHTML = `
+          <span>${label}</span>
+          <span class="${isActive ? 'text-slate-300' : 'text-slate-400'}">(${count})</span>
+        `;
+        btn.addEventListener('click', () => {
+          currentGroup = value;
+          renderGroupPills();
+          renderGroupsSection();
+        });
+        return btn;
+      };
+
+      groupPillsEl.appendChild(createPill('全部組別', 'ALL', classPosts.length));
+      groups.forEach((grp) => {
+        const grpCount = classPosts.filter((p) => p.group === grp).length;
+        groupPillsEl.appendChild(createPill(grp, grp, grpCount));
+      });
+    }
+
+    // 建立單張貼文卡片
+    function createPostCard(post, index) {
+      const colorObj = CARD_COLORS.find((c) => c.hex.toLowerCase() === (post.color || '').toLowerCase());
+      const borderClass = colorObj ? colorObj.border : 'border-slate-200/90';
+      const bgColor = post.color || '#ffffff';
+
+      const card = document.createElement('article');
+      card.className = `card-enter mb-5 break-inside-avoid overflow-hidden rounded-2xl border ${borderClass} shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md`;
+      card.style.backgroundColor = bgColor;
+      card.style.animationDelay = `${Math.min(index * 25, 250)}ms`;
+
+      let html = '';
+
+      if (post.imageUrl) {
+        html += `
+          <div class="group relative overflow-hidden bg-slate-100">
+            <img
+              src="${escapeHtml(post.imageUrl)}"
+              alt="${escapeHtml(post.title || '貼文圖片')}"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              class="js-card-image w-full cursor-zoom-in object-cover transition duration-300 group-hover:scale-[1.02]"
+            />
+          </div>
+        `;
+      }
+
+      html += `<div class="p-4">`;
+      html += `
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <span class="inline-flex items-center rounded-md bg-black/5 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            ${escapeHtml(post.className)} · ${escapeHtml(post.group)}
+          </span>
+          <button
+            type="button"
+            class="js-delete-btn rounded-lg p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+            title="刪除貼文（需管理員密碼）"
+            aria-label="刪除貼文"
+          >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        </div>
+      `;
+
+      if (post.title) {
+        html += `<h3 class="mb-1.5 text-base font-bold leading-snug text-slate-900">${escapeHtml(post.title)}</h3>`;
+      }
+      if (post.content) {
+        html += `<p class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">${escapeHtml(post.content)}</p>`;
+      }
+      if (post.timestamp) {
+        html += `
+          <div class="mt-3 flex items-center justify-between border-t border-black/5 pt-2.5 text-[11px] text-slate-500">
+            <span>${escapeHtml(formatDateTime(post.timestamp))}</span>
+          </div>
+        `;
+      }
+      html += `</div>`;
+
+      card.innerHTML = html;
+
+      const imgEl = card.querySelector('.js-card-image');
+      if (imgEl) {
+        imgEl.addEventListener('click', () => openLightbox(post.imageUrl));
+      }
+
+      const deleteBtn = card.querySelector('.js-delete-btn');
+      if (deleteBtn) {
+        deleteBtn.addEventListener('click', () => openDeleteModal(post));
+      }
+
+      return card;
+    }
+
+    // 渲染組別區塊與瀑布流卡片
+    function renderGroupsSection() {
+      groupsContainer.innerHTML = '';
+      const groups = getGroupsForClass(currentClass);
+      const visibleGroups = currentGroup === 'ALL' ? groups : [currentGroup];
+      const classPosts = allPosts.filter((p) => p.className === currentClass);
+
+      postCountEl.textContent = `${classPosts.length} 則 (${currentClass})`;
+
+      visibleGroups.forEach((grp) => {
+        const grpPosts = classPosts.filter((p) => p.group === grp);
+
+        const section = document.createElement('section');
+        section.className = 'rounded-3xl border border-slate-200/80 bg-white/75 p-4 shadow-sm sm:p-5';
+
+        const header = document.createElement('div');
+        header.className = 'mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3';
+        header.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-sm font-bold text-teal-700">
+              ${escapeHtml(grp.replace(/[^\d]/g, ''))}
+            </span>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">${escapeHtml(currentClass)} · ${escapeHtml(grp)}</h2>
+              <p class="text-xs text-slate-500">${grpPosts.length} 則檢測紀錄</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="js-group-add-btn inline-flex items-center gap-1 rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-100"
+          >
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>新增至${escapeHtml(grp)}</span>
+          </button>
+        `;
+
+        header.querySelector('.js-group-add-btn').addEventListener('click', () => {
+          openModal(currentClass, grp);
+        });
+
+        section.appendChild(header);
+
+        if (grpPosts.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'flex items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 py-8 text-center text-xs text-slate-400';
+          empty.textContent = `${currentClass} ${grp} 目前尚未上傳檢測紀錄`;
+          section.appendChild(empty);
+        } else {
+          const grid = document.createElement('div');
+          grid.className = 'columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4';
+          grpPosts.forEach((post, idx) => {
+            grid.appendChild(createPostCard(post, idx));
+          });
+          section.appendChild(grid);
+        }
+
+        groupsContainer.appendChild(section);
+      });
+    }
+
+    function renderBoard() {
+      renderClassTabs();
+      renderGroupPills();
+      renderGroupsSection();
+    }
+
+    // 初始化表單內的班別與組別下拉選單
+    function initModalClassOptions() {
+      postClassSelect.innerHTML = '';
+      CLASS_LIST.forEach((cls) => {
+        const opt = document.createElement('option');
+        opt.value = cls;
+        opt.textContent = cls;
+        postClassSelect.appendChild(opt);
+      });
+    }
+
+    function updateModalGroupOptions(className, preferredGroup) {
+      const groups = getGroupsForClass(className);
+      postGroupSelect.innerHTML = '';
+      groups.forEach((grp) => {
+        const opt = document.createElement('option');
+        opt.value = grp;
+        opt.textContent = grp;
+        postGroupSelect.appendChild(opt);
+      });
+      if (preferredGroup && groups.includes(preferredGroup)) {
+        postGroupSelect.value = preferredGroup;
+      }
+    }
+
+    // 初始化顏色選擇器
+    function renderColorPicker() {
+      colorPickerEl.innerHTML = '';
+      CARD_COLORS.forEach((c) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = c.name;
+        btn.className = `h-8 w-8 rounded-full border transition ${c.border} ${
+          selectedColor === c.hex ? 'ring-2 ring-teal-600 ring-offset-2 scale-110' : 'hover:scale-105'
+        }`;
+        btn.style.backgroundColor = c.hex;
+        btn.addEventListener('click', () => {
+          selectedColor = c.hex;
+          renderColorPicker();
+        });
+        colorPickerEl.appendChild(btn);
+      });
+    }
+
+    // 使用 Canvas 將圖片壓縮至長邊 1200px 以內並轉為 JPEG Base64（使用 ObjectURL 降低 iPad 記憶體佔用）
+    function compressImageWithCanvas(file, maxDimension = 1200, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('無法解析此圖片格式'));
+        };
+
+        img.onload = () => {
+          try {
+            let targetWidth = img.width;
+            let targetHeight = img.height;
+
+            const maxSide = Math.max(targetWidth, targetHeight);
+            if (maxSide > maxDimension) {
+              const ratio = maxDimension / maxSide;
+              targetWidth = Math.round(targetWidth * ratio);
+              targetHeight = Math.round(targetHeight * ratio);
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = targetWidth;
+            canvas.height = targetHeight;
+
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, targetWidth, targetHeight);
+            ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const approxKB = Math.round((dataUrl.length * 3) / 4 / 1024);
+
+            resolve({
+              dataUrl,
+              width: targetWidth,
+              height: targetHeight,
+              approxKB,
+            });
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+        };
+
+        img.src = objectUrl;
+      });
+    }
+
+    // 從 GAS 取得所有貼文
+    async function fetchPosts() {
+      errorBanner.classList.add('hidden');
+
+      if (!isConfigured()) {
+        loadingSkeleton.classList.add('hidden');
+        configWarning.classList.remove('hidden');
+        renderBoard();
+        return;
+      }
+
+      configWarning.classList.add('hidden');
+      refreshIcon.classList.add('animate-spin');
+
+      try {
+        const response = await fetch(GAS_API_URL, { method: 'GET' });
+        if (!response.ok) {
+          throw new Error(`HTTP 錯誤 (${response.status})`);
+        }
+        const result = await response.json();
+        if (result.status !== 'success') {
+          throw new Error(result.message || '後端回傳錯誤');
+        }
+
+        allPosts = (result.data || []).map((p) => {
+          const cls = CLASS_LIST.includes(p.className) ? p.className : '5A';
+          return {
+            ...p,
+            className: cls,
+            group: normalizeGroupName(p.group, cls),
+          };
+        });
+
+        renderBoard();
+      } catch (err) {
+        errorBanner.textContent = `載入貼文失敗：${err.message}`;
+        errorBanner.classList.remove('hidden');
+      } finally {
+        loadingSkeleton.classList.add('hidden');
+        refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+    // 新增貼文 Modal 開關控制
+    function openModal(presetClass, presetGroup) {
+      const targetClass = presetClass && CLASS_LIST.includes(presetClass) ? presetClass : currentClass;
+      const targetGroup = presetGroup || (currentGroup !== 'ALL' ? currentGroup : '第1組');
+
+      postClassSelect.value = targetClass;
+      updateModalGroupOptions(targetClass, targetGroup);
+
+      formError.classList.add('hidden');
+      postModal.classList.remove('hidden');
+      postModal.classList.add('flex');
+      postTitleInput.focus();
+    }
+
+    function resetForm() {
+      postForm.reset();
+      selectedColor = CARD_COLORS[0].hex;
+      renderColorPicker();
+      clearSelectedImage();
+      formError.classList.add('hidden');
+    }
+
+    function closeModal() {
+      postModal.classList.add('hidden');
+      postModal.classList.remove('flex');
+    }
+
+    function clearSelectedImage() {
+      compressedImageBase64 = '';
+      selectedFileName = '';
+      postCameraInput.value = '';
+      postImageInput.value = '';
+      imagePreview.src = '';
+      imagePreviewBox.classList.add('hidden');
+      dropzone.classList.remove('hidden');
+    }
+
+    // 刪除貼文 Modal 控制
+    function openDeleteModal(post) {
+      pendingDeletePost = post;
+      deleteTargetLabel.textContent = post.title || `${post.className} ${post.group} 的貼文`;
+      adminPasswordInput.value = cachedAdminPassword || '';
+      deleteError.classList.add('hidden');
+      deleteModal.classList.remove('hidden');
+      deleteModal.classList.add('flex');
+      if (!cachedAdminPassword) {
+        adminPasswordInput.focus();
+      }
+    }
+
+    function closeDeleteModal() {
+      pendingDeletePost = null;
+      deleteModal.classList.add('hidden');
+      deleteModal.classList.remove('flex');
+      deleteError.classList.add('hidden');
+    }
+
+    // 圖片放大預覽
+    function openLightbox(url) {
+      lightboxImg.src = url;
+      lightbox.classList.remove('hidden');
+      lightbox.classList.add('flex');
+    }
+
+    function closeLightbox() {
+      lightbox.classList.add('hidden');
+      lightbox.classList.remove('flex');
+      lightboxImg.src = '';
+    }
+
+    // 事件綁定
+    openModalBtn.addEventListener('click', () => openModal());
+    fabAddBtn.addEventListener('click', () => openModal());
+    closeModalBtn.addEventListener('click', closeModal);
+    cancelModalBtn.addEventListener('click', closeModal);
+    refreshBtn.addEventListener('click', fetchPosts);
+    removeImageBtn.addEventListener('click', clearSelectedImage);
+
+    postClassSelect.addEventListener('change', () => {
+      updateModalGroupOptions(postClassSelect.value, '第1組');
+    });
+
+    closeDeleteBtn.addEventListener('click', closeDeleteModal);
+    cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+
+    closeLightboxBtn.addEventListener('click', closeLightbox);
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+
+    // 選擇圖片（拍照或從相簿選取）並立刻進行 Canvas 壓縮
+    async function handleSelectedImageFile(file) {
+      if (!file) return;
+
+      formError.classList.add('hidden');
+      try {
+        const compressed = await compressImageWithCanvas(file, 1200, 0.82);
+        compressedImageBase64 = compressed.dataUrl;
+        const baseName = (file.name || 'ipad_photo').replace(/\.[^.]+$/, '');
+        selectedFileName = `${baseName}.jpg`;
+
+        imagePreview.src = compressed.dataUrl;
+        imageMeta.textContent = `已壓縮為 ${compressed.width}×${compressed.height} px（約 ${compressed.approxKB} KB）`;
+        dropzone.classList.add('hidden');
+        imagePreviewBox.classList.remove('hidden');
+      } catch (err) {
+        formError.textContent = err.message;
+        formError.classList.remove('hidden');
+        clearSelectedImage();
+      }
+    }
+
+    postCameraInput.addEventListener('change', (e) => handleSelectedImageFile(e.target.files?.[0]));
+    postImageInput.addEventListener('change', (e) => handleSelectedImageFile(e.target.files?.[0]));
+
+    // 送出新增貼文
+    postForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      formError.classList.add('hidden');
+
+      if (!isConfigured()) {
+        formError.textContent = '請先設定 index.html 中的 GAS_API_URL。';
+        formError.classList.remove('hidden');
+        return;
+      }
+
+      const className = postClassSelect.value;
+      const group = postGroupSelect.value;
+      const title = postTitleInput.value.trim();
+      const content = postContentInput.value.trim();
+
+      if (!title && !content && !compressedImageBase64) {
+        formError.textContent = '請至少輸入標題、內文或選擇一張圖片。';
+        formError.classList.remove('hidden');
+        return;
+      }
+
+      uploadOverlay.classList.remove('hidden');
+      uploadOverlay.classList.add('flex');
+
+      try {
+        // 使用 text/plain 避免觸發 CORS OPTIONS 預檢請求（GAS 不支援 OPTIONS）
+        const response = await fetch(GAS_API_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8',
+          },
+          body: JSON.stringify({
+            action: 'create',
+            className,
+            group,
+            title,
+            content,
+            color: selectedColor,
+            imageBase64: compressedImageBase64,
+            fileName: selectedFileName,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`上傳失敗 (HTTP ${response.status})`);
+        }
+
+        const result = await response.json();
+        if (result.status !== 'success') {
+          throw new Error(result.message || '伺服器處理失敗');
+        }
+
+        currentClass = className;
+        resetForm();
+        closeModal();
+        showToast(`已發布至 ${className} ${group}！`);
+        await fetchPosts();
+      } catch (err) {
+        formError.textContent = `發布失敗：${err.message}`;
+        formError.classList.remove('hidden');
+      } finally {
+        uploadOverlay.classList.add('hidden');
+        uploadOverlay.classList.remove('flex');
+      }
+    });
+
+    // 送出刪除貼文
+    deleteForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      deleteError.classList.add('hidden');
+
+      if (!pendingDeletePost) return;
+      if (!isConfigured()) {
+        deleteError.textContent = '請先設定 index.html 中的 GAS_API_URL。';
+        deleteError.classList.remove('hidden');
+        return;
+      }
+
+      const password = adminPasswordInput.value;
+      if (!password) {
+        deleteError.textContent = '請輸入管理員密碼。';
+        deleteError.classList.remove('hidden');
+        return;
+      }
+
+      deleteOverlay.classList.remove('hidden');
+      deleteOverlay.classList.add('flex');
+
+      try {
+        const response = await fetch(GAS_API_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8',
+          },
+          body: JSON.stringify({
+            action: 'delete',
+            id: pendingDeletePost.id,
+            password,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`請求失敗 (HTTP ${response.status})`);
+        }
+
+        const result = await response.json();
+        if (result.status !== 'success') {
+          cachedAdminPassword = '';
+          throw new Error(result.message || '刪除失敗');
+        }
+
+        cachedAdminPassword = rememberAdminCheckbox.checked ? password : '';
+        closeDeleteModal();
+        showToast('貼文已刪除');
+        await fetchPosts();
+      } catch (err) {
+        deleteError.textContent = err.message;
+        deleteError.classList.remove('hidden');
+      } finally {
+        deleteOverlay.classList.add('hidden');
+        deleteOverlay.classList.remove('flex');
+      }
+    });
+
+    // 初始化
+    initModalClassOptions();
+    updateModalGroupOptions(currentClass, '第1組');
+    renderColorPicker();
+    fetchPosts();
+  </script>
+</body>
+</html>
